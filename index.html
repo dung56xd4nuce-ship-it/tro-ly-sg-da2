@@ -451,6 +451,7 @@ section, article {
     </div>
     <div class="sg-top-btns">
       <button class="primary" id="fullMap">🗺️ Mở bản đồ DA2</button>
+      <button type="button" id="openOpsMailBtn" style="background:#1e3a5f;color:#fff;border-color:#1e3a5f">📧 Mời Vận Hành</button>
       <button class="btn-drive-cta" id="openDriveMode" type="button">🎙️ Chế độ Lái xe</button>
     </div>
   </div>
@@ -503,6 +504,73 @@ section, article {
     </div>
   </div>
   <div id="sgReminderList" style="font-size:13.5px;color:#3b2f13">Đang phân tích các mốc thời gian trong hội thoại…</div>
+</div>
+
+<div id="sgOpsMailSection" class="sg-smart-card sg-hidden-pane" style="border-color:#1e3a5f;background:#fff;margin-bottom:16px">
+  <div class="sg-smart-head" style="border-bottom-color:#cbd5e1">
+    <div>
+      <strong style="font-size:17px;color:#0f293a">📧 Cài đặt Tự tổng hợp & Gửi mail mời Vận Hành</strong>
+      <span class="sg-pill bg" style="margin-left:6px">Mặc định 17:20 hằng ngày</span>
+    </div>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;cursor:pointer">
+      <input type="checkbox" id="omEnabled" checked style="width:18px;height:18px"> Bật lịch tự tổng hợp
+    </label>
+  </div>
+
+  <div class="sg-smart-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Nhóm Zalo nguồn lấy lịch
+      <input id="omZaloGroup" type="text" placeholder="VD: TT HN - BPXD" style="width:100%;margin-top:3px">
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Nhóm Zalo báo sau khi gửi mail
+      <input id="omNotifyGroup" type="text" placeholder="VD: PK1,2 - VH - PMU" style="width:100%;margin-top:3px">
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Giờ chạy hằng ngày (giờ VN)
+      <input id="omScheduleTime" type="time" value="17:20" style="width:100%;margin-top:3px">
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Phân khu ghi trên tiêu đề
+      <input id="omPhanKhu" type="text" value="1,2,3" placeholder="1,2,3" style="width:100%;margin-top:3px">
+    </label>
+  </div>
+
+  <div class="sg-smart-grid" style="grid-template-columns:1fr;gap:8px;margin-top:10px">
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Email người gửi (From)
+      <input id="omFrom" type="text" placeholder="email-cua-anh@congty.com.vn" style="width:100%;margin-top:3px">
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Người nhận (To — ngăn cách bằng dấu ;)
+      <textarea id="omTo" rows="2" placeholder="Nhập danh sách email BQL Vận Hành..." style="width:100%;margin-top:3px"></textarea>
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Đồng kính gửi (CC — ngăn cách bằng dấu ;)
+      <textarea id="omCc" rows="2" placeholder="Nhập danh sách email CC..." style="width:100%;margin-top:3px"></textarea>
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Mẫu tiêu đề email (tự thay {{PK}} và {{NGAY_MAI}})
+      <input id="omSubject" type="text" style="width:100%;margin-top:3px">
+    </label>
+    <label style="font-size:12.5px;font-weight:600;color:#475569">Tin nhắn báo nhóm Vận Hành sau khi gửi mail
+      <textarea id="omZaloMsg" rows="2" style="width:100%;margin-top:3px"></textarea>
+    </label>
+  </div>
+
+  <div class="row" style="margin-top:10px">
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
+      <input type="checkbox" id="omAutoBbnt" checked style="width:17px;height:17px"> Tự kèm Biên bản nghiệm thu PDF (BBNT)
+    </label>
+    <label style="font-size:13px;font-weight:600">Chế độ gửi:
+      <select id="omSendMode">
+        <option value="draft">Tạo nháp kiểm tra trước (An toàn)</option>
+        <option value="auto">Tự động gửi theo lịch 17:20</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="omSaveBtn" class="primary">💾 Lưu cài đặt</button>
+    <button type="button" id="omPreviewBtn">📋 Dựng bảng kế hoạch từ tin Zalo</button>
+    <button type="button" id="omMailtoBtn" style="background:#1e3a5f;color:#fff;border-color:#1e3a5f">✉️ Mở soạn Mail Outlook</button>
+    <button type="button" id="omCopyZaloBtn">💬 Chép tin báo nhóm VH</button>
+    <button type="button" id="omExportConfigBtn">⬇️ Xuất config.json</button>
+  </div>
+  <div id="omStatusNote" style="font-size:13px;color:#0b6e63;font-weight:600;margin-top:8px"></div>
+  <div id="omPreviewBox" style="margin-top:10px;overflow-x:auto"></div>
 </div>
 
 <section id="sgVoiceSection" class="sg-drive-cockpit sg-hidden-pane" aria-label="Trợ lý giọng nói khi lái xe">
@@ -1230,6 +1298,7 @@ installOffline()
   hide($('sgVoiceSection'),tab!=='voice');
   hide($('sgKpiStrip'),tab==='voice');
   hide($('sgReminderBanner'),tab!=='ops');
+  hide($('sgOpsMailSection'),tab!=='report');
 
   // Inside topWorkSection, selectively toggle children so IDs stay intact in DOM
   if(topWorkSection){
@@ -2180,6 +2249,190 @@ installOffline()
   if(typeof prevRefresh==='function')prevRefresh();
   renderRemindersBanner();
  };
+
+ // ---------------- 8. OPS INVITATION MAIL SETTINGS & BUILDER (17:20) ----------------
+ const OM_STORE_KEY='sg.ops.mail.config.v1';
+ const omGenericDefault={
+  enabled:true,
+  zaloGroup:'TT HN - BPXD',
+  notifyGroup:'PK1,2 - VH - PMU',
+  scheduleTime:'17:20',
+  phanKhu:'1,2,3',
+  from:'',
+  to:'',
+  cc:'',
+  subjectTemplate:'(DA2 THẤP TẦNG) KẾ HOẠCH NGHIỆM THU PHÂN KHU {{PK}} VẬN HÀNH NGÀY {{NGAY_MAI}}',
+  autoGenerateBbnt:true,
+  sendMode:'draft',
+  zaloNotifyMsg:'Kính gửi các anh/chị KH nghiệm thu ngày {{NGAY_MAI}} và lịch phối hợp khóa các căn hộ. Các anh/chị ntt sắp xếp tham gia nghiệm thu.\nTrân trọng cảm ơn!'
+ };
+
+ function getTomorrowVn(){
+  const d=new Date(Date.now()+7*3600000+86400000);
+  const dd=String(d.getUTCDate()).padStart(2,'0');
+  const mm=String(d.getUTCMonth()+1).padStart(2,'0');
+  return `${dd}/${mm}/${d.getUTCFullYear()}`;
+ }
+
+ function loadOpsMailConfig(){
+  const base={...omGenericDefault,...(window.SG_OPS_MAIL_DEFAULT||{})};
+  try{
+   const saved=JSON.parse(localStorage.getItem(OM_STORE_KEY)||'null');
+   if(saved&&typeof saved==='object')return {...base,...saved};
+  }catch{}
+  return base;
+ }
+
+ function readOpsMailForm(){
+  return {
+   enabled:!!$('omEnabled')?.checked,
+   zaloGroup:($('omZaloGroup')?.value||'').trim(),
+   notifyGroup:($('omNotifyGroup')?.value||'').trim(),
+   scheduleTime:$('omScheduleTime')?.value||'17:20',
+   phanKhu:($('omPhanKhu')?.value||'1,2,3').trim(),
+   from:($('omFrom')?.value||'').trim(),
+   to:($('omTo')?.value||'').trim(),
+   cc:($('omCc')?.value||'').trim(),
+   subjectTemplate:($('omSubject')?.value||omGenericDefault.subjectTemplate).trim(),
+   autoGenerateBbnt:!!$('omAutoBbnt')?.checked,
+   sendMode:$('omSendMode')?.value||'draft',
+   zaloNotifyMsg:$('omZaloMsg')?.value||omGenericDefault.zaloNotifyMsg
+  };
+ }
+
+ function applyOpsMailForm(cfg){
+  if(!$('omEnabled'))return;
+  $('omEnabled').checked=!!cfg.enabled;
+  $('omZaloGroup').value=cfg.zaloGroup||'';
+  $('omNotifyGroup').value=cfg.notifyGroup||'';
+  $('omScheduleTime').value=cfg.scheduleTime||'17:20';
+  $('omPhanKhu').value=cfg.phanKhu||'1,2,3';
+  $('omFrom').value=cfg.from||'';
+  $('omTo').value=cfg.to||'';
+  $('omCc').value=cfg.cc||'';
+  $('omSubject').value=cfg.subjectTemplate||omGenericDefault.subjectTemplate;
+  $('omAutoBbnt').checked=!!cfg.autoGenerateBbnt;
+  $('omSendMode').value=cfg.sendMode||'draft';
+  $('omZaloMsg').value=cfg.zaloNotifyMsg||omGenericDefault.zaloNotifyMsg;
+ }
+
+ function resolvePkForUnit(code){
+  const hits=window.SG_ATLAS?.byCode?.get(code);
+  if(hits?.length)return hits[0].pk;
+  const m=String(code).match(/^C(\d+)-(\d+)$/i);
+  if(m){
+   const trục=Number(m[1]),số=Number(m[2]);
+   if(trục===1||trục===2)return 'PK1';
+   if(trục===3)return số<=100?'PK1':'PK2';
+   if(trục===5)return (số%2===0?số<=180:số<=195)?'PK1':'PK2';
+   if(trục===10)return (số%2===0?số<=102:số<=87)?'PK1':'PK2';
+   if(trục===15)return số<=102?'PK3':'PK4';
+  }
+  if(/^LK/i.test(code))return 'PK5';
+  return 'PK?';
+ }
+
+ function buildOpsPlanRows(){
+  buildWork();
+  const cfg=readOpsMailForm();
+  const grpNorm=normVi(cfg.zaloGroup);
+  const srcTasks=[...workItems.values()].filter(t=>t.unit);
+  const matched=srcTasks.filter(t=>!grpNorm||normVi(t.source?.chat||'').includes(grpNorm));
+  const useList=matched.length?matched:srcTasks;
+  return useList.map((t,i)=>({
+   stt:i+1,
+   code:t.unit,
+   pk:resolvePkForUnit(t.unit),
+   pmu:t.source?.sender||'BQLDA',
+   time:extractConversationReminders().find(r=>r.unit===t.unit)?.dueTime||'08:30',
+   note:t.task
+  }));
+ }
+
+ function renderOpsPreview(){
+  const box=$('omPreviewBox');
+  if(!box)return;
+  const cfg=readOpsMailForm();
+  const rowsData=buildOpsPlanRows();
+  const tomorrow=getTomorrowVn();
+  const subject=cfg.subjectTemplate.replaceAll('{{PK}}',cfg.phanKhu).replaceAll('{{NGAY_MAI}}',tomorrow);
+  if(!rowsData.length){
+   box.innerHTML=`<div style="padding:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px"><b>Tiêu đề dự kiến:</b> ${escHtml(subject)}<br>Chưa có tin nhắn chứa mã căn trong phiên hiện tại. Hãy nhập tin từ nhóm <b>${escHtml(cfg.zaloGroup)}</b> (hoặc dán vào ô Tra nhanh → Tạo việc) rồi bấm lại.</div>`;
+   return;
+  }
+  const trs=rowsData.map(r=>`<tr><td style="border:1px solid #888;padding:6px;text-align:center">${r.stt}</td><td style="border:1px solid #888;padding:6px;font-weight:700">${escHtml(r.code)}</td><td style="border:1px solid #888;padding:6px;text-align:center">${escHtml(r.pk)}</td><td style="border:1px solid #888;padding:6px">${escHtml(r.pmu)}</td><td style="border:1px solid #888;padding:6px;text-align:center">${escHtml(r.time)}</td><td style="border:1px solid #888;padding:6px">${escHtml(r.note)}</td></tr>`).join('');
+  box.innerHTML=`<div style="font-size:13px;margin-bottom:6px"><b>Tiêu đề:</b> ${escHtml(subject)}</div><table style="border-collapse:collapse;width:100%;font-size:13px;background:#FFF2CC"><thead><tr><th style="border:1px solid #888;padding:6px">STT</th><th style="border:1px solid #888;padding:6px">MÃ CĂN</th><th style="border:1px solid #888;padding:6px">VỊ TRÍ</th><th style="border:1px solid #888;padding:6px">CB PMU</th><th style="border:1px solid #888;padding:6px">THỜI GIAN</th><th style="border:1px solid #888;padding:6px">GHI CHÚ</th></tr></thead><tbody>${trs}</tbody></table>`;
+ }
+
+ if($('openOpsMailBtn')){
+  $('openOpsMailBtn').onclick=()=>{
+   window.switchSgTab('report');
+   $('sgOpsMailSection')?.scrollIntoView({behavior:'smooth'});
+  };
+ }
+ if($('omSaveBtn')){
+  $('omSaveBtn').onclick=()=>{
+   const cfg=readOpsMailForm();
+   try{localStorage.setItem(OM_STORE_KEY,JSON.stringify(cfg))}catch{}
+   $('omStatusNote').textContent=`✅ Đã lưu cài đặt mời Vận Hành (nhóm "${cfg.zaloGroup}" · lịch ${cfg.scheduleTime} hằng ngày).`;
+  };
+ }
+ if($('omPreviewBtn'))$('omPreviewBtn').onclick=renderOpsPreview;
+ if($('omCopyZaloBtn')){
+  $('omCopyZaloBtn').onclick=async()=>{
+   const cfg=readOpsMailForm();
+   const msg=cfg.zaloNotifyMsg.replaceAll('{{NGAY_MAI}}',getTomorrowVn());
+   try{await navigator.clipboard.writeText(msg);$('omStatusNote').textContent=`✅ Đã chép tin nhắn mẫu cho nhóm "${cfg.notifyGroup}".`}
+   catch{$('omStatusNote').textContent='Hãy chép thủ công nội dung ở ô Tin nhắn báo nhóm VH.'}
+  };
+ }
+ if($('omMailtoBtn')){
+  $('omMailtoBtn').onclick=()=>{
+   const cfg=readOpsMailForm();
+   const tomorrow=getTomorrowVn();
+   const subject=cfg.subjectTemplate.replaceAll('{{PK}}',cfg.phanKhu).replaceAll('{{NGAY_MAI}}',tomorrow);
+   const planRows=buildOpsPlanRows();
+   const bodyLines=[
+    `Kính gửi BQL Vận Hành,`,
+    `Gửi anh/chị kế hoạch nghiệm thu phân khu ${cfg.phanKhu} ngày ${tomorrow}:`,
+    ...planRows.map(r=>`${r.stt}. ${r.code} (${r.pk}) - ${r.time} - ${r.pmu}: ${r.note}`),
+    '',
+    'Trân trọng cảm ơn!'
+   ];
+   const toList=cfg.to.replace(/;\s*/g,',');
+   const ccList=cfg.cc.replace(/;\s*/g,',');
+   location.href=`mailto:${encodeURIComponent(toList)}?cc=${encodeURIComponent(ccList)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+   $('omStatusNote').textContent='Đã mở ứng dụng Outlook / Mail với đầy đủ To, CC, Tiêu đề và danh sách căn.';
+  };
+ }
+ if($('omExportConfigBtn')){
+  $('omExportConfigBtn').onclick=()=>{
+   const cfg=readOpsMailForm();
+   const out={
+    zalo_group_name:cfg.zaloGroup,
+    summary_window:'today',
+    schedule:`${cfg.scheduleTime} daily (Asia/Ho_Chi_Minh)`,
+    email:{
+     from:cfg.from,
+     to:cfg.to,
+     cc:cfg.cc,
+     subject_template:cfg.subjectTemplate.replaceAll('{{PK}}',cfg.phanKhu),
+     phan_khu_text:cfg.phanKhu,
+     auto_generate_bbnt:cfg.autoGenerateBbnt,
+     send_without_review:cfg.sendMode==='auto'
+    },
+    zalo_notify:{
+     enabled:true,
+     mode:'zalo_web_image',
+     group_name:cfg.notifyGroup,
+     message_template:cfg.zaloNotifyMsg
+    }
+   };
+   downloadFile('zalo-nghiem-thu-config.json',JSON.stringify(out,null,2),'application/json');
+   $('omStatusNote').textContent='Đã tải zalo-nghiem-thu-config.json.';
+  };
+ }
+ applyOpsMailForm(loadOpsMailConfig());
 
  window.extractConversationReminders=extractConversationReminders;
  window.switchSgTab('ops');
