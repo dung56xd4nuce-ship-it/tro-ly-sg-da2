@@ -2694,7 +2694,7 @@ installOffline()
     </div>
     <div class="row">
      <button type="button" data-load-hist="${i}" style="font-size:12px;padding:5px 10px">📥 Nạp lại danh sách này</button>
-     ${h.hasSentPng?`<a href="/ops-mail/sent-image?day=${encodeURIComponent(h.folderDate)}" target="_blank" class="sg-call-btn">🖼️ Xem ảnh Mail đã gửi</a>`:''}
+     ${h.hasSentPng?`<a href="#" onclick="sgOpenSentImage('${encodeURIComponent(h.folderDate)}');return false" class="sg-call-btn">🖼️ Xem ảnh Mail đã gửi</a>`:''}
     </div>
    </div>
   `).join('');
@@ -2710,19 +2710,72 @@ installOffline()
   });
  }
 
+ // ===== v06: điện thoại gọi máy chủ trên máy tính qua đường hầm HTTPS =====
+ const SG_KEY_STORE='sg.remote.key.v1',SG_BASE_STORE='sg.remote.base.v1';
+ const isLocalRelay=location.hostname==='127.0.0.1'||location.hostname==='localhost';
+ let remoteKey='',remoteBase='';
+ try{
+  const m=location.hash.match(/[#&]k=([A-Za-z0-9_-]{32,})/);
+  if(m){localStorage.setItem(SG_KEY_STORE,m[1]);history.replaceState(null,'',location.pathname+location.search);}
+  remoteKey=localStorage.getItem(SG_KEY_STORE)||'';
+  remoteBase=localStorage.getItem(SG_BASE_STORE)||'';
+ }catch{}
+ const apiAvailable=()=>isLocalRelay||!!remoteKey;
+ const sha256=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+ const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+ let discovering=null;
+ async function discoverRemote(){
+  if(discovering)return discovering;
+  discovering=(async()=>{
+   const hex=[...await sha256('sg-topic:'+remoteKey)].map(b=>b.toString(16).padStart(2,'0')).join('');
+   const topic='sgda2-'+hex.slice(0,28);
+   const key=await crypto.subtle.importKey('raw',await sha256('sg-enc:'+remoteKey),'AES-GCM',false,['decrypt']);
+   const txt=await (await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=12h`,{cache:'no-store'})).text();
+   let found='';
+   for(const line of txt.trim().split('\n').reverse()){
+    try{
+     const msg=JSON.parse(line).message||'';
+     if(!msg.startsWith('sg1.'))continue;
+     const [,iv,ct]=msg.split('.');
+     const plain=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u(iv)},key,b64u(ct))));
+     if(plain.kind==='tunnel'&&/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(plain.url)){found=plain.url;break}
+    }catch{}
+   }
+   if(!found)throw Error('Máy tính chưa bật hoặc chưa có mạng (không thấy địa chỉ máy chủ).');
+   remoteBase=found;try{localStorage.setItem(SG_BASE_STORE,found)}catch{}
+   return found;
+  })().finally(()=>{discovering=null});
+  return discovering;
+ }
+ async function api(path,opts={}){
+  if(isLocalRelay)return fetch(path,opts);
+  if(!remoteKey)throw Error('Chưa ghép nối với máy tính. Mở link ghép nối gửi từ máy tính.');
+  const go=()=>fetch(remoteBase+path,{...opts,cache:'no-store',headers:{...(opts.headers||{}),Authorization:'Bearer '+remoteKey}});
+  if(!remoteBase)await discoverRemote();
+  let r;
+  try{r=await go()}catch{await discoverRemote();r=await go()}
+  if([502,503,521,522,523,530].includes(r.status)||(r.status===404&&!/json|image/.test(r.headers.get('content-type')||''))){await discoverRemote();r=await go()}
+  if(r.status===401)throw Error('Khóa ghép nối không đúng. Mở lại link ghép nối mới từ máy tính.');
+  return r;
+ }
+ async function loadAuthedImg(img,path){
+  try{const r=await api(path);if(!r.ok)throw 0;img.src=URL.createObjectURL(await r.blob())}catch{img.alt='Không tải được ảnh'}
+ }
+ window.sgOpenSentImage=async day=>{try{const r=await api('/ops-mail/sent-image?day='+day);const u=URL.createObjectURL(await r.blob());window.open(u,'_blank')||(location.href=u)}catch(e){alert(e.message)}};
+
  let omTodayHistory=null;
  async function connectRealLocalSkill(){
   renderOfficerAndBbntInfo();
   renderOmRowsTable();
-  if(location.hostname!=='127.0.0.1'&&location.hostname!=='localhost'){
+  if(!apiAvailable()){
    if($('omSkillBadge')){
-    $('omSkillBadge').className='sg-pill bg';
-    $('omSkillBadge').textContent='Chế độ Web Di động (mở trên Máy tính để chạy thẳng Outlook & PDF BBNT)';
+    $('omSkillBadge').className='sg-pill than';
+    $('omSkillBadge').textContent='📱 Chưa ghép nối máy tính – mở link ghép nối (có #k=…) gửi từ máy tính';
    }
    return;
   }
   try{
-   const res=await fetch('/ops-mail/state',{cache:'no-store'});
+   const res=await api('/ops-mail/state',{cache:'no-store'});
    if(!res.ok)throw Error();
    const st=await res.json();
    if(!st.ok)throw Error();
@@ -2766,14 +2819,17 @@ installOffline()
   if(!el){el=document.createElement('div');el.id='sgZaloFeedBanner';el.style.cssText='margin:10px 0;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.45';const anchor=document.querySelector('.sg-top-btns')||document.querySelector('main')||document.body.firstElementChild;anchor.parentNode.insertBefore(el,anchor.nextSibling)}
   const last=items.length?Date.parse(items[items.length-1].observedAt||'')||0:0;
   const ageMin=last?Math.round((Date.now()-last)/60000):null;
+  if(isLocalRelay&&!updateZaloFeedBanner.linkShown){updateZaloFeedBanner.linkShown=true;api('/health').then(r=>r.json()).then(h=>{if(!h.remote)return;let b=document.getElementById('sgPhoneLink');if(!b){b=document.createElement('div');b.id='sgPhoneLink';b.style.cssText='margin:6px 0 10px;padding:8px 12px;border-radius:10px;background:#eef2ff;border:1px solid #6366f1;font-size:13px';el.after(b)}b.innerHTML=h.remote.url?`📱 Điện thoại đã có thể kết nối (máy chủ: ${h.remote.url.replace('https://','')}). <button id="sgCopyPhone" style="margin-left:6px">Chép link điện thoại</button>`:`📱 Đang mở đường kết nối cho điện thoại… ${h.remote.error?'('+h.remote.error+')':''}`;const c=document.getElementById('sgCopyPhone');if(c)c.onclick=()=>{navigator.clipboard.writeText(h.remote.phoneLink);c.textContent='Đã chép ✓'};}).catch(()=>{})}
   if(!items.length){el.style.background='#fff4e5';el.style.border='1px solid #f59e0b';el.innerHTML='⚠️ <b>Chưa nhận được tin Zalo.</b> Cần tiện ích <b>SG • Đọc tin DA2 (v0.5)</b> trong Chrome và một tab <b>chat.zalo.me</b> đang đăng nhập. Tiện ích tự chạy, không cần bấm gì.'}
   else if(ageMin>30){el.style.background='#fff4e5';el.style.border='1px solid #f59e0b';el.innerHTML=`⚠️ Tin Zalo cập nhật lần cuối <b>${ageMin} phút trước</b> (${items.length} tin). Kiểm tra tab chat.zalo.me trong Chrome còn mở.`}
   else{el.style.background='#ecfdf5';el.style.border='1px solid #10b981';el.innerHTML=`🟢 Đang nhận tin Zalo trực tiếp · ${items.length} tin · cập nhật ${ageMin<1?'vừa xong':ageMin+' phút trước'}`}
  }
  async function pollLocalZaloInbox(){
-  if(location.hostname!=='127.0.0.1'||inboxPollFails>=3)return;
+  if(!apiAvailable()||(isLocalRelay&&inboxPollFails>=3))return;
+  if(!isLocalRelay&&(document.hidden||Date.now()-(pollLocalZaloInbox.last||0)<20000))return;
+  pollLocalZaloInbox.last=Date.now();
   try{
-   const r=await fetch('/local-inbox',{cache:'no-store'});
+   const r=await api('/local-inbox',{cache:'no-store'});
    if(!r.ok){inboxPollFails++;return}
    inboxPollFails=0;
    const d=await r.json();
@@ -2866,7 +2922,7 @@ installOffline()
    $('omStatusNote').textContent='⚠️ Bảng kế hoạch đang trống — hãy trích từ Zalo hoặc dán tin nhắn lịch nghiệm thu trước.';
    return;
   }
-  if(!liveSkillConnected||location.hostname!=='127.0.0.1'){
+  if(!liveSkillConnected||!apiAvailable()){
    const subject=cfg.subjectTemplate.replaceAll('{{PK}}',cfg.phanKhu).replaceAll('{{NGAY_MAI}}',ngay);
    const trs=omPlanRows.map((r,i)=>`<tr><td style="border:1px solid #000;padding:6px;text-align:center">${i+1}</td><td style="border:1px solid #000;padding:6px;font-weight:700">${escHtml(r.ma_can)}</td><td style="border:1px solid #000;padding:6px;text-align:center">${escHtml(r.vi_tri)}</td><td style="border:1px solid #000;padding:6px">${escHtml(r.can_bo)}</td><td style="border:1px solid #000;padding:6px">${escHtml(r.thoi_gian)}</td><td style="border:1px solid #000;padding:6px">${escHtml(r.ghi_chu)}</td></tr>`).join('');
    $('omPreviewBox').innerHTML=`<div style="padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff"><div style="margin-bottom:8px"><b>Tiêu đề:</b> ${escHtml(subject)}</div><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#FFF2CC"><th style="border:1px solid #000;padding:6px">STT</th><th style="border:1px solid #000;padding:6px">MÃ CĂN</th><th style="border:1px solid #000;padding:6px">Vị trí</th><th style="border:1px solid #000;padding:6px">CB PMU PHỤ TRÁCH</th><th style="border:1px solid #000;padding:6px">THỜI GIAN</th><th style="border:1px solid #000;padding:6px">GHI CHÚ</th></tr>${trs}</table></div>`;
@@ -2880,7 +2936,7 @@ installOffline()
   $('omStatusNote').textContent='⏳ Đang chạy Skill: chuẩn hóa PK (resolve_pk.ps1) → dựng HTML (#FFF2CC) → xuất PDF Biên bản nghiệm thu có chữ ký…';
   setOmBusy(true);
   try{
-   const res=await fetch('/ops-mail/execute',{
+   const res=await api('/ops-mail/execute',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
@@ -2927,16 +2983,17 @@ installOffline()
    const ngay=($('omTargetDate')?.value||getTomorrowVn()).trim();
    const msg=cfg.zaloNotifyMsg.replaceAll('{{NGAY_MAI}}',ngay);
    try{await navigator.clipboard.writeText(msg)}catch{}
-   if(!liveSkillConnected||location.hostname!=='127.0.0.1'){
+   if(!liveSkillConnected||!apiAvailable()){
     $('omStatusNote').textContent=`✅ Đã chép lời nhắn nhóm "${cfg.notifyGroup}" vào Clipboard.`;
     return;
    }
    $('omStatusNote').textContent='📸 Đang tìm mail trong Sent Items của Outlook và chụp ảnh sent_mail.png…';
    try{
-    const r=await fetch('/ops-mail/capture-sent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ngay})});
+    const r=await api('/ops-mail/capture-sent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ngay})});
     const d=await r.json();
     if(!d.ok)throw Error(d.log||'Chưa thấy mail đã gửi của ngày '+ngay+' trong Sent Items.');
-    $('omPreviewBox').innerHTML=`<div style="padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"><b>📸 Ảnh chụp Mail đã gửi (sẵn sàng gửi vào nhóm ${escHtml(d.notifyGroup)}):</b><br><img src="${d.pngUrl}" style="max-width:100%;border:1px solid #94a3b8;margin-top:8px;border-radius:6px"></div>`;
+    $('omPreviewBox').innerHTML=`<div style="padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"><b>📸 Ảnh chụp Mail đã gửi (sẵn sàng gửi vào nhóm ${escHtml(d.notifyGroup)}):</b><br><img id="omSentImg" style="max-width:100%;border:1px solid #94a3b8;margin-top:8px;border-radius:6px"></div>`;
+    loadAuthedImg($('omSentImg'),d.pngUrl);
     $('omStatusNote').textContent=`✅ Đã chụp ảnh sent_mail.png & tự chép lời nhắn 2 dòng vào Clipboard để dán vào nhóm "${d.notifyGroup}"!`;
    }catch(e){
     $('omStatusNote').textContent='⚠️ '+e.message+' (Đã chép sẵn lời nhắn 2 dòng vào Clipboard).';
@@ -2953,8 +3010,8 @@ installOffline()
   $('omSaveBtn').onclick=async()=>{
    const cfg=readOpsMailForm();
    try{localStorage.setItem(OM_STORE_KEY,JSON.stringify(cfg))}catch{}
-   if(liveSkillConnected&&location.hostname==='127.0.0.1'){
-    const r=await fetch('/ops-mail/save-config',{
+   if(liveSkillConnected&&apiAvailable()){
+    const r=await api('/ops-mail/save-config',{
      method:'POST',
      headers:{'Content-Type':'application/json'},
      body:JSON.stringify({
@@ -3012,7 +3069,7 @@ installOffline()
  const OM_AUTO_FIRED_KEY='sg.ops.mail.autofired.v1';
  setInterval(()=>{
   const cfg=readOpsMailForm();
-  if(!cfg.enabled||!liveSkillConnected||location.hostname!=='127.0.0.1')return;
+  if(!cfg.enabled||!liveSkillConnected||!isLocalRelay)return; // lịch tự chạy chỉ chạy trên máy tính
   const vnNow=new Date(Date.now()+7*3600000);
   const dayStr=vnNow.toISOString().slice(0,10);
   const hhmm=vnNow.toISOString().slice(11,16);

@@ -1,4 +1,4 @@
-const version='sg-da2-20261220-6',files=['./','./index.html','./da2-map.html','./app.webmanifest','./icon-192.png','./icon-512.png']
+const version='sg-da2-20261220-7',files=['./','./index.html','./da2-map.html','./app.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(version);await c.addAll(files);await self.skipWaiting()})()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('sg-da2-')&&k!==version)await caches.delete(k);await self.clients.claim()})()))
 self.addEventListener('fetch',e=>{
