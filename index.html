@@ -491,6 +491,20 @@ section, article {
   </div>
 </div>
 
+<div id="sgReminderBanner" class="sg-smart-card" style="border-color:#f59e0b;background:linear-gradient(180deg,#fffbeb 0%,#ffffff 100%);margin-bottom:14px">
+  <div class="sg-smart-head" style="border-bottom-color:#fde68a">
+    <div>
+      <strong style="color:#92400e;font-size:15.5px">⏰ Nhắc việc & Gợi ý tự động</strong>
+      <span id="sgReminderSlotBadge" class="sg-pill than" style="margin-left:6px">Mốc Sáng 07:30 · Chiều 13:30</span>
+    </div>
+    <div class="row">
+      <button type="button" id="btnEnableNoti" style="font-size:12.5px">🔔 Bật thông báo</button>
+      <button type="button" id="btnSpeakReminders" class="primary" style="font-size:12.5px">🔊 Nghe nhắc việc</button>
+    </div>
+  </div>
+  <div id="sgReminderList" style="font-size:13.5px;color:#3b2f13">Đang phân tích các mốc thời gian trong hội thoại…</div>
+</div>
+
 <section id="sgVoiceSection" class="sg-drive-cockpit sg-hidden-pane" aria-label="Trợ lý giọng nói khi lái xe">
   <div class="sg-drive-header">
     <div>
@@ -1215,6 +1229,7 @@ installOffline()
 
   hide($('sgVoiceSection'),tab!=='voice');
   hide($('sgKpiStrip'),tab==='voice');
+  hide($('sgReminderBanner'),tab!=='ops');
 
   // Inside topWorkSection, selectively toggle children so IDs stay intact in DOM
   if(topWorkSection){
@@ -2046,9 +2061,130 @@ installOffline()
   };
  }
 
- // Initialize default clean tab view & KPIs
+ // ---------------- 7. SMART REMINDER ENGINE (INLINE TIMES + 07:30 / 13:30) ----------------
+ const FIRED_REM_KEY='sg.reminders.fired.v1';
+ function extractConversationReminders(){
+  buildWork();
+  const out=[];
+  const now=new Date();
+  const vnNow=new Date(now.getTime()+7*3600000);
+  const todayStr=vnNow.toISOString().slice(0,10);
+  const tomorrowStr=new Date(vnNow.getTime()+86400000).toISOString().slice(0,10);
+
+  for(const t of workItems.values()){
+   if(t.state==='Hoàn thành')continue;
+   const text=t.task||'';
+   const nt=normVi(text);
+   let dueDate=t.due||'';
+   let dueTime='';
+   const tm=text.match(/\b([01]?\d|2[0-3])\s*(?::|h|giờ)\s*([0-5]\d)?\b/i);
+   if(tm){
+    const hh=String(Number(tm[1])).padStart(2,'0');
+    const mm=String(Number(tm[2]||0)).padStart(2,'0');
+    dueTime=`${hh}:${mm}`;
+   }
+   if(!dueDate){
+    if(/\b(sang nay|chieu nay|hom nay)\b/.test(nt))dueDate=todayStr;
+    else if(/\b(sang mai|chieu mai|ngay mai)\b/.test(nt))dueDate=tomorrowStr;
+   }
+   if(!dueTime){
+    if(/\bsang\b/.test(nt))dueTime='07:30';
+    else if(/\bchieu\b/.test(nt))dueTime='13:30';
+   }
+   const isOverdue=!!(dueDate&&dueDate<todayStr);
+   const isToday=dueDate===todayStr;
+   if(dueDate||dueTime||isOverdue){
+    out.push({
+     unit:t.unit||'Chưa rõ căn',
+     chat:t.source?.chat||'Zalo',
+     contractor:t.contractor||'',
+     dueDate:dueDate||todayStr,
+     dueTime:dueTime||'07:30',
+     isOverdue,
+     isToday,
+     task:text.slice(0,140)
+    });
+   }
+  }
+  out.sort((a,b)=>Number(b.isOverdue)-Number(a.isOverdue)||(a.dueDate+' '+a.dueTime).localeCompare(b.dueDate+' '+b.dueTime));
+  return out;
+ }
+
+ function notifyBrowser(title,body){
+  if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+  try{new Notification(title,{body})}catch{}
+ }
+
+ function renderRemindersBanner(){
+  const box=$('sgReminderList');
+  if(!box)return;
+  const reminders=extractConversationReminders();
+  const vnNow=new Date(Date.now()+7*3600000);
+  const hhmm=vnNow.toISOString().slice(11,16);
+  const todayStr=vnNow.toISOString().slice(0,10);
+  const slot=hhmm<'12:00'?'Đầu buổi sáng (07:30)':'Đầu buổi chiều (13:30)';
+  if($('sgReminderSlotBadge'))$('sgReminderSlotBadge').textContent=`Khung nhắc kế tiếp: ${slot}`;
+
+  if(!reminders.length){
+   box.innerHTML='Chưa có mốc giờ hẹn nào trong phiên. Khi tin nhắn Zalo có giờ/ngày hẹn (vd: <b>14:30</b>, <b>chiều mai</b>, <b>hạn 25/12/2026</b>), app sẽ tự động trích xuất và nhắc đúng giờ hoặc vào đầu buổi sáng <b>07:30</b> / đầu buổi chiều <b>13:30</b>.';
+   return;
+  }
+  box.innerHTML=reminders.slice(0,5).map(r=>{
+   const tag=r.isOverdue?'<span class="sg-pill err">QUÁ HẠN</span>':(r.isToday?'<span class="sg-pill than">HÔM NAY</span>':'<span class="sg-pill bg">SẮP TỚI</span>');
+   return `<div style="padding:6px 0;border-bottom:1px dashed #f3d08a">${tag} <b>${escHtml(r.dueDate)} ${escHtml(r.dueTime)}</b> · <b>${escHtml(r.unit)}</b> ${r.contractor?'('+escHtml(r.contractor)+')':''} — ${escHtml(r.task)}</div>`;
+  }).join('');
+
+  // Auto-fire browser notifications at exact message time OR 07:30 / 13:30 window
+  let fired={};
+  try{fired=JSON.parse(localStorage.getItem(FIRED_REM_KEY)||'{}')}catch{}
+  let changed=false;
+  const slotKey=(hhmm>='07:30'&&hhmm<='07:45')?`${todayStr}-0730`:((hhmm>='13:30'&&hhmm<='13:45')?`${todayStr}-1330`:'');
+  if(slotKey&&!fired[slotKey]){
+   fired[slotKey]=1;changed=true;
+   notifyBrowser('Nhắc việc Trợ lý SG ('+slotKey.slice(-4)+')',`Có ${reminders.length} việc có mốc hẹn đang cần xử lý.`);
+  }
+  for(const r of reminders){
+   if(r.isToday&&r.dueTime===hhmm){
+    const rk=`${r.dueDate}-${r.dueTime}-${r.unit}`;
+    if(!fired[rk]){
+     fired[rk]=1;changed=true;
+     notifyBrowser(`Đến giờ hẹn: ${r.unit} (${r.dueTime})`,r.task);
+    }
+   }
+  }
+  if(changed)try{localStorage.setItem(FIRED_REM_KEY,JSON.stringify(fired))}catch{}
+ }
+
+ if($('btnEnableNoti')){
+  $('btnEnableNoti').onclick=async()=>{
+   if(typeof Notification==='undefined'){say('Trình duyệt không hỗ trợ Notification.');return}
+   const perm=await Notification.requestPermission();
+   say(perm==='granted'?'Đã bật thông báo nhắc việc tự động trên trình duyệt.':'Chưa cấp quyền thông báo.');
+  };
+ }
+ if($('btnSpeakReminders')){
+  $('btnSpeakReminders').onclick=()=>{
+   const rems=extractConversationReminders();
+   window.switchSgTab('voice');
+   if(!rems.length){
+    window.speakSgText('Hiện chưa có lịch hẹn hay mốc thời gian nào cần nhắc trong hộp việc.',{autoResumeMic:false});
+    return;
+   }
+   const speech=`Anh Dũng có ${rems.length} nhắc việc đang theo dõi. Ưu tiên nhất: `+rems.slice(0,3).map(r=>`${r.dueDate} lúc ${r.dueTime}, căn ${r.unit}: ${r.task}`).join('. Tiếp theo: ');
+   window.speakSgText(speech,{autoResumeMic:false});
+  };
+ }
+
+ const prevRefresh=window.refreshSmartDashboard;
+ window.refreshSmartDashboard=function(){
+  if(typeof prevRefresh==='function')prevRefresh();
+  renderRemindersBanner();
+ };
+
+ window.extractConversationReminders=extractConversationReminders;
  window.switchSgTab('ops');
- setTimeout(()=>window.refreshSmartDashboard(),200);
+ setTimeout(()=>{window.refreshSmartDashboard();renderRemindersBanner()},200);
+ setInterval(renderRemindersBanner,30000);
 })();
 
 </script>
