@@ -2761,6 +2761,15 @@ installOffline()
  }
 
  let inboxPollFails=0;
+ function updateZaloFeedBanner(items){
+  let el=document.getElementById('sgZaloFeedBanner');
+  if(!el){el=document.createElement('div');el.id='sgZaloFeedBanner';el.style.cssText='margin:10px 0;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.45';const anchor=document.querySelector('.sg-top-btns')||document.querySelector('main')||document.body.firstElementChild;anchor.parentNode.insertBefore(el,anchor.nextSibling)}
+  const last=items.length?Date.parse(items[items.length-1].observedAt||'')||0:0;
+  const ageMin=last?Math.round((Date.now()-last)/60000):null;
+  if(!items.length){el.style.background='#fff4e5';el.style.border='1px solid #f59e0b';el.innerHTML='⚠️ <b>Chưa nhận được tin Zalo.</b> Cần tiện ích <b>SG • Đọc tin DA2 (v0.5)</b> trong Chrome và một tab <b>chat.zalo.me</b> đang đăng nhập. Tiện ích tự chạy, không cần bấm gì.'}
+  else if(ageMin>30){el.style.background='#fff4e5';el.style.border='1px solid #f59e0b';el.innerHTML=`⚠️ Tin Zalo cập nhật lần cuối <b>${ageMin} phút trước</b> (${items.length} tin). Kiểm tra tab chat.zalo.me trong Chrome còn mở.`}
+  else{el.style.background='#ecfdf5';el.style.border='1px solid #10b981';el.innerHTML=`🟢 Đang nhận tin Zalo trực tiếp · ${items.length} tin · cập nhật ${ageMin<1?'vừa xong':ageMin+' phút trước'}`}
+ }
  async function pollLocalZaloInbox(){
   if(location.hostname!=='127.0.0.1'||inboxPollFails>=3)return;
   try{
@@ -2768,6 +2777,7 @@ installOffline()
    if(!r.ok){inboxPollFails++;return}
    inboxPollFails=0;
    const d=await r.json();
+   updateZaloFeedBanner(d.items||[]);
    if(!Array.isArray(d.items)||!d.items.length)return;
    let added=0;
    for(const it of d.items){
