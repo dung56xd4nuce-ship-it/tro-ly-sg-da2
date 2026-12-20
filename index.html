@@ -441,6 +441,31 @@ section, article {
   }
 }
 
+/* ===== v05: mobile polish ===== */
+@media (max-width: 640px){
+  header{padding-top:max(14px,env(safe-area-inset-top))!important;padding-bottom:14px!important}
+  header h1{font-size:26px!important;margin:4px 0 2px!important}
+  header small{letter-spacing:.12em!important;font-size:11px!important}
+  .sg-top-btns{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;width:100%}
+  .sg-top-btns button{width:100%;min-height:48px;font-size:15px!important;padding:10px 8px!important}
+  .sg-top-btns #openDriveMode{grid-column:1 / -1}
+  /* Bảng mời Vận Hành dạng thẻ trên điện thoại */
+  #sgOpsMailSection table thead{display:none}
+  #sgOpsMailSection #omRowsTbody,#sgOpsMailSection #omRowsTbody tr{display:block}
+  #sgOpsMailSection #omRowsTbody tr{border:1px solid #cbd5e1;border-radius:10px;margin:0 0 10px;padding:6px 8px;background:#fff;position:relative}
+  #sgOpsMailSection #omRowsTbody td{display:flex;align-items:center;gap:8px;border:0!important;padding:3px 0!important;text-align:left!important}
+  #sgOpsMailSection #omRowsTbody td[colspan]{display:block}
+  #sgOpsMailSection #omRowsTbody td[data-label]:not([data-label=""])::before{content:attr(data-label);flex:0 0 78px;font-size:12px;color:#64748b;font-weight:600}
+  #sgOpsMailSection #omRowsTbody td input{flex:1;min-width:0;font-size:16px;min-height:34px;padding:2px 6px!important;text-align:left!important}
+  #sgOpsMailSection #omRowsTbody td:first-child{font-size:12px;color:#0b6e63}
+  #sgOpsMailSection #omRowsTbody td:first-child::before{content:'Căn #'!important;flex:0 0 auto!important}
+  #sgOpsMailSection #omRowsTbody td{min-height:0}
+  #sgOpsMailSection #omRowsTbody td:last-child{position:absolute;top:4px;right:6px;width:auto}
+  #sgOpsMailSection #omRowsTbody td:last-child button{min-height:36px;min-width:40px}
+  #sgOpsMailSection .row>button{flex:1 1 100%}
+}
+button:disabled{cursor:progress}
+
 </style>
 <header><main><small>SUN HÀ NAM　 /　 DA2　 •　 PK1–PK5</small><h1>Trợ lý SG</h1>Hộp việc từ Zalo và tra cứu mặt bằng</main></header>
 <main><div id="daPanel" class="sg-deck">
@@ -1371,7 +1396,7 @@ installOffline()
  }
 
  let currentSgTab='ops';
- window.switchSgTab=function(tab){
+ window.switchSgTab=function(tab,scrollToPane=false){
   currentSgTab=tab;
   document.querySelectorAll('.sg-tab').forEach(b=>b.classList.toggle('active',b.dataset.sgView===tab));
   const hide=(el,on)=>{if(el)el.classList.toggle('sg-hidden-pane',on)};
@@ -1405,13 +1430,20 @@ installOffline()
   hide(navInboxWork,tab!=='ops');
   hide($('inbox'),tab!=='ops');
   hide($('work'),tab!=='ops');
+  if(scrollToPane){
+   const target={voice:$('sgVoiceSection'),report:$('sgOpsMailSection'),sync:$('storage')}[tab];
+   requestAnimationFrame(()=>{
+    if(target&&!target.classList.contains('sg-hidden-pane'))target.scrollIntoView({behavior:'smooth',block:'start'});
+    else window.scrollTo({top:0,behavior:'smooth'});
+   });
+  }
  };
 
  document.querySelectorAll('.sg-tab').forEach(b=>{
-  b.onclick=()=>window.switchSgTab(b.dataset.sgView);
+  b.onclick=()=>window.switchSgTab(b.dataset.sgView,true);
  });
  if($('openDriveMode')){
-  $('openDriveMode').onclick=()=>window.switchSgTab('voice');
+  $('openDriveMode').onclick=()=>window.switchSgTab('voice',true);
  }
 
  /* ---------------- 2. LIVE KPI STRIP & SMART QUICK-CARD ---------------- */
@@ -2579,6 +2611,8 @@ installOffline()
     mkCell(r.ghi_chu,'ghi_chu','left'),
     tdDel
    );
+   const labels=['STT','Mã căn','Vị trí','Cán bộ PMU','Thời gian','Ghi chú',''];
+   [...tr.children].forEach((td,i)=>td.dataset.label=labels[i]||'');
    tbody.append(tr);
   });
  }
@@ -2676,6 +2710,7 @@ installOffline()
   });
  }
 
+ let omTodayHistory=null;
  async function connectRealLocalSkill(){
   renderOfficerAndBbntInfo();
   renderOmRowsTable();
@@ -2713,20 +2748,25 @@ installOffline()
    applyOpsMailForm(diskCfg);
    renderOfficerAndBbntInfo();
    renderHistoryList(st.history||[]);
+   omTodayHistory=(st.history||[]).find(h=>h.folderDate===st.today)||null;
    if($('omSkillBadge')){
-    $('omSkillBadge').className='sg-pill bg';
-    $('omSkillBadge').textContent='🟢 Đã nạp trực tiếp Skill zalo-nghiem-thu + bien-ban-nghiem-thu + Outlook';
+    $('omSkillBadge').className=liveSkillConnected?'sg-pill bg':'sg-pill than';
+    $('omSkillBadge').textContent=liveSkillConnected
+     ?'🟢 Đã nạp trực tiếp Skill zalo-nghiem-thu + bien-ban-nghiem-thu + Outlook'+(omTodayHistory?.outlookSent?' · Hôm nay đã gửi mail':omTodayHistory?.hasEmailHtml?' · Hôm nay đã dựng mail':'')
+     :'⚠️ Máy chủ chạy nhưng không thấy config.json của skill zalo-nghiem-thu';
    }
   }catch{
    if($('omSkillBadge'))$('omSkillBadge').textContent='Chế độ tệp HTML độc lập (Chạy Tro Ly SG - DA2 trên Desktop để nối Outlook)';
   }
  }
 
+ let inboxPollFails=0;
  async function pollLocalZaloInbox(){
-  if(location.hostname!=='127.0.0.1')return;
+  if(location.hostname!=='127.0.0.1'||inboxPollFails>=3)return;
   try{
    const r=await fetch('/local-inbox',{cache:'no-store'});
-   if(!r.ok)return;
+   if(!r.ok){inboxPollFails++;return}
+   inboxPollFails=0;
    const d=await r.json();
    if(!Array.isArray(d.items)||!d.items.length)return;
    let added=0;
@@ -2804,7 +2844,11 @@ installOffline()
   };
  }
 
- async function executeOpsSkill(mode,openOutlook){
+ let omBusy=false;
+ const omButtons=()=>['omRunDraftBtn','omRunPreviewOnlyBtn','omRunSendBtn','omCaptureSentBtn'].map(id=>$(id)).filter(Boolean);
+ function setOmBusy(on){omBusy=on;for(const b of omButtons()){b.disabled=on;b.style.opacity=on?'.55':''}}
+ async function executeOpsSkill(mode,openOutlook,trigger='manual'){
+  if(omBusy){$('omStatusNote').textContent='⏳ Đang chạy một lượt khác, vui lòng chờ xong.';return}
   const cfg=readOpsMailForm();
   const ngay=($('omTargetDate')?.value||getTomorrowVn()).trim();
   if(!omPlanRows.length)autoExtractFromInbox(true);
@@ -2824,12 +2868,14 @@ installOffline()
   }
 
   $('omStatusNote').textContent='⏳ Đang chạy Skill: chuẩn hóa PK (resolve_pk.ps1) → dựng HTML (#FFF2CC) → xuất PDF Biên bản nghiệm thu có chữ ký…';
+  setOmBusy(true);
   try{
    const res=await fetch('/ops-mail/execute',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
      ngay,
+     trigger,
      phan_khu:cfg.phanKhu,
      rows:omPlanRows,
      auto_generate_bbnt:cfg.autoGenerateBbnt,
@@ -2850,10 +2896,11 @@ installOffline()
     ?(d.outlookResult?.ok?` | Outlook: ${d.outlookResult.stdout}`:` | ⚠️ Outlook: ${d.outlookResult?.stderr||d.outlookResult?.stdout||'Kiểm tra Outlook Desktop đã mở chưa'}`)
     :' | Chế độ chạy thử (chưa gọi Outlook)';
    $('omStatusNote').textContent=`✅ Hoàn tất (${omPlanRows.length} căn · ${d.generatedPdfs?.length||0} PDF BBNT)${olMsg}`;
+   if(d.duplicateGuard)$('omStatusNote').textContent+=' | 🛡️ '+d.duplicateGuard;
    connectRealLocalSkill();
   }catch(e){
    $('omStatusNote').textContent='❌ '+e.message;
-  }
+  }finally{setOmBusy(false)}
  }
 
  if($('omRunDraftBtn'))$('omRunDraftBtn').onclick=()=>executeOpsSkill('draft',true);
@@ -2889,8 +2936,7 @@ installOffline()
 
  if($('openOpsMailBtn')){
   $('openOpsMailBtn').onclick=()=>{
-   window.switchSgTab('report');
-   $('sgOpsMailSection')?.scrollIntoView({behavior:'smooth'});
+   window.switchSgTab('report',true);
   };
  }
  if($('omSaveBtn')){
@@ -2960,13 +3006,19 @@ installOffline()
   const vnNow=new Date(Date.now()+7*3600000);
   const dayStr=vnNow.toISOString().slice(0,10);
   const hhmm=vnNow.toISOString().slice(11,16);
-  if(hhmm===cfg.scheduleTime&&localStorage.getItem(OM_AUTO_FIRED_KEY)!==dayStr){
-   autoExtractFromInbox(true);
-   if(omPlanRows.length){
-    localStorage.setItem(OM_AUTO_FIRED_KEY,dayStr);
-    executeOpsSkill(cfg.sendMode==='auto'?'send':'draft',true);
-   }
-  }
+  // Bắt kịp lịch: máy ngủ/đóng app đúng phút hẹn vẫn chạy khi mở lại (tới 22:00).
+  // Gửi thẳng chỉ trong 60 phút sau giờ hẹn; quá muộn thì chỉ tạo nháp để anh duyệt.
+  if(hhmm<cfg.scheduleTime||hhmm>'22:00'||omBusy)return;
+  let fired='';try{fired=localStorage.getItem(OM_AUTO_FIRED_KEY)||''}catch{}
+  if(fired===dayStr)return;
+  // Chống trùng với lượt Claude 17:15 / lượt chạy tay: hôm nay đã có email.html thì bỏ qua.
+  if(omTodayHistory?.hasEmailHtml){try{localStorage.setItem(OM_AUTO_FIRED_KEY,dayStr)}catch{};return}
+  autoExtractFromInbox(true);
+  if(!omPlanRows.length)return;
+  try{localStorage.setItem(OM_AUTO_FIRED_KEY,dayStr)}catch{}
+  const [h,m]=cfg.scheduleTime.split(':').map(Number),[nh,nm]=hhmm.split(':').map(Number);
+  const late=(nh*60+nm)-(h*60+m)>60;
+  executeOpsSkill(cfg.sendMode==='auto'&&!late?'send':'draft',true,'schedule');
  },25000);
 
  applyOpsMailForm(loadOpsMailConfig());
